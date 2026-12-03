@@ -89,6 +89,8 @@ builder.Services.Configure<FieldValidatorOptions>(
 
 builder.Services.Configure<SceneListenerOptions>(
     builder.Configuration.GetSection(SceneListenerOptions.SECTION_NAME));
+builder.Services.Configure<SceneListenerOptions>(options =>
+    options.AuthoritativeServerAddress = builder.Configuration["AUTHORITATIVE_SERVER_ADDRESS"]);
 
 builder.Services.Configure<HandshakeReplayPolicyOptions>(
     builder.Configuration.GetSection(HandshakeReplayPolicyOptions.SECTION_NAME));

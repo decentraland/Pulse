@@ -62,7 +62,7 @@ public class SceneListenerHandshakeHandler(MessagePipe messagePipe,
         SceneListenerHandshakeRequest request = message.SceneListenerHandshake;
 
         if (!fieldValidator.ValidateSceneListenerHandshake(from, existingState, request,
-                out SceneListenerState? listener))
+                out SceneListenerState? listener, authenticatedWallet: peer.WalletId))
             return false;
 
         if (!TryReserveListenerBudget(from, existingState))

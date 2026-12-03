@@ -12,4 +12,6 @@ public sealed class SceneListenerOptions
     ///     <c>SceneListenerUpdate</c>.
     /// </summary>
     public int MaxParcels { get; set; } = 4096;
+
+    public string? AuthoritativeServerAddress { get; set; }
 }

@@ -20,6 +20,7 @@ namespace DCLPulseTests;
 public class SceneListenerHandshakeHandlerTests
 {
     private const string WALLET = "0xabc0000000000000000000000000000000000001";
+    private const string AUTHORITY = "0xaBc00000000000000000000000000000000000aA";
     private const string EPHEMERAL = "0xdef0000000000000000000000000000000000002";
     private const string TIMESTAMP = "1700000000000";
     private const string LISTENER_IP = "203.0.113.9";
@@ -58,7 +59,7 @@ public class SceneListenerHandshakeHandlerTests
 
         var fieldValidator = new FieldValidator(
             Options.Create(new FieldValidatorOptions { MaxRealmLength = 16, MaxEmoteDurationMs = 60_000 }),
-            Options.Create(new SceneListenerOptions { MaxParcels = 16 }),
+            Options.Create(new SceneListenerOptions { MaxParcels = 16, AuthoritativeServerAddress = AUTHORITY }),
             parcelEncoder,
             new SceneListenerCellMapper(realmGrids, parcelOptions),
             ipLimiter,
@@ -148,9 +149,18 @@ public class SceneListenerHandshakeHandlerTests
     }
 
     [Test]
+    public void Handle_AuthoritativeSigner_ExceedsParcelBudget()
+    {
+        var request = BuildSignedListenerHandshake(AUTHORITY.ToLowerInvariant(), "main", (10, 10, 13, 13));
+        handler.Handle(peers, peer, request);
+
+        Assert.That(peers[peer].SceneListener?.ParcelCount, Is.EqualTo(16));
+    }
+
+    [Test]
     public void Handle_EmptyParcels_Rejects()
     {
-        handler.Handle(peers, peer, BuildListenerHandshake("main"));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(AUTHORITY, "main"));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
@@ -205,13 +215,13 @@ public class SceneListenerHandshakeHandlerTests
         ipLimiter.TryAcquire(LISTENER_IP, ConnectionClass.PLAYER);
         ipLimiter.Bind(peer, LISTENER_IP, ConnectionClass.PLAYER);
 
-        handler.Handle(peers, peer, BuildListenerHandshake("main", (10, 10, 10, 10)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(AUTHORITY, "main", (10, 10, 13, 13)));
 
         Assert.Multiple(() =>
         {
             Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
             Assert.That(peers[peer].SceneListener, Is.Null, "No listener descriptor may survive a refusal.");
-            Assert.That(identityBoard.TryGetPeerIndexByWallet(WALLET, out _), Is.False,
+            Assert.That(identityBoard.TryGetPeerIndexByWallet(AUTHORITY, out _), Is.False,
                 "A refused listener must not be registered as an identity.");
         });
 
@@ -239,7 +249,10 @@ public class SceneListenerHandshakeHandlerTests
         return new IpLimiter(monitor, Substitute.For<ILogger<IpLimiter>>());
     }
 
-    private ClientMessage BuildListenerHandshake(string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
+    private ClientMessage BuildListenerHandshake(string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects) =>
+        BuildSignedListenerHandshake(WALLET, realm, rects);
+
+    private ClientMessage BuildSignedListenerHandshake(string wallet, string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
     {
         var ephemeralPayload =
             $"Decentraland Login\nEphemeral address: {EPHEMERAL}\nExpiration: 2099-01-01T00:00:00Z";
@@ -249,7 +262,7 @@ public class SceneListenerHandshakeHandlerTests
         var headers = new Dictionary<string, string>
         {
             ["x-identity-auth-chain-0"] = JsonSerializer.Serialize(
-                new AuthLink(Type: "SIGNER", Payload: WALLET, Signature: string.Empty)),
+                new AuthLink(Type: "SIGNER", Payload: wallet, Signature: string.Empty)),
             ["x-identity-auth-chain-1"] = JsonSerializer.Serialize(
                 new AuthLink(Type: "ECDSA_EPHEMERAL", Payload: ephemeralPayload, Signature: "0xdeadbeef")),
             ["x-identity-auth-chain-2"] = JsonSerializer.Serialize(

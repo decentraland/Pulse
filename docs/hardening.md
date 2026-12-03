@@ -310,7 +310,7 @@ that fall outside the encoder's grid produce garbage global positions downstream
   carry the same `repeated SceneListenerAoi`): each realm non-empty and within `MaxRealmLength`,
   each realm named at most once, at least one rect per realm, every rect non-inverted and fully
   inside the encodable parcel bounds, and the whole announcement within the
-  `SceneListener:MaxParcels` budget below, unless the peer's source IP is whitelisted. Bounds and
+  `SceneListener:MaxParcels` budget below, unless the source IP is whitelisted or the authenticated wallet matches `AUTHORITATIVE_SERVER_ADDRESS`. Bounds and
   budget are checked **before** any rect is expanded, so a rejected announcement spends no
   expansion work.
 
@@ -362,7 +362,7 @@ Consequences worth knowing when sizing it:
   expanded set dedups, but the budget does not.
 - Raise `MaxParcels` if a legitimate cohosting fleet needs more realms than it admits.
 
-#### Whitelisted source IPs are exempt from the budget entirely
+#### Scene-listener parcel budget exemptions
 
 A peer whose source IP is in `Transport:Hardening:IpLimiter:Whitelist` is **not priced against
 `MaxParcels` at all** — not against a raised ceiling, and not clamped: the budget is simply not
@@ -373,8 +373,12 @@ so the `REALM_BUDGET_COST` charge is waived with the area.
 the reservation the connect path bound, so both sides are already canonical — a dotted entry covers
 a peer reported as v4-mapped IPv6. It reads the live list on every announcement rather than a
 connect-time capture, so a whitelist change pushed through the remote document reaches an
-already-connected listener's next update. A peer the transport could not attribute to an address is
-never exempt.
+already-connected listener's next update.
+
+Set `AUTHORITATIVE_SERVER_ADDRESS` to the scene host's Ethereum address to exempt its authenticated
+wallet on both handshake and update, from any source IP. Pulse compares the verified auth-chain
+root case-insensitively. An empty setting disables the wallet exemption. The host still consumes
+its usual per-IP connection budget.
 
 Everything else still applies to a whitelisted peer: realm non-empty and within `MaxRealmLength`,
 each realm named once, at least one rect per realm, no inverted rect, every corner in bounds.
@@ -415,7 +419,7 @@ the reassignment line on update. There is no separate counter for exempted annou
 | `INVALID_EMOTE_FIELD = 12` | EmoteStart had excessive DurationMs or invalid parcel index. |
 | `INVALID_TELEPORT_FIELD = 13` | TeleportRequest had an empty or oversized Realm, or invalid parcel index. |
 | `INVALID_HANDSHAKE_FIELD = 15` | `HandshakeRequest.PlayerInitialState` was malformed, or a `SceneListenerHandshake` carried an invalid AoI (see the budget above). Refused before the peer reaches `AUTHENTICATED`. |
-| `INVALID_SCENE_LISTENER_FIELD = 19` | `SceneListenerUpdate` carried an invalid AoI — empty realm list, a realm with no rects, a repeated realm, an inverted or out-of-range rect, or an announcement over `SceneListener:MaxParcels` (which a whitelisted source IP is exempt from). The AoI in force when the bad update arrived is left untouched; it is the connection that goes, not the previous announcement. |
+| `INVALID_SCENE_LISTENER_FIELD = 19` | `SceneListenerUpdate` carried an invalid AoI — empty realm list, a realm with no rects, a repeated realm, an inverted or out-of-range rect, or an announcement over `SceneListener:MaxParcels` (subject to the IP and wallet exemptions above). The AoI in force when the bad update arrived is left untouched; it is the connection that goes, not the previous announcement. |
 
 `INVALID_SCENE_LISTENER_FIELD` is deliberately distinct from `INVALID_HANDSHAKE_FIELD = 15` even
 though the two run the same validation: the reason code tells an operator which message carried the

@@ -139,10 +139,10 @@ public class SceneListenerHandshakeHandlerTests
     }
 
     [Test]
-    public void Handle_OverCapParcels_RejectsBeforeAuthenticated()
+    public void Handle_OverCapParcels_RejectsOrdinaryRootEvenWhenAuthorityIsDelegate()
     {
         // Fixture budget 16; one realm (4) plus a 4×4 rect (16 parcels) is 20.
-        handler.Handle(peers, peer, BuildListenerHandshake("main", (10, 10, 13, 13)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(WALLET, AUTHORITY, "main", (10, 10, 13, 13)));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
@@ -151,7 +151,7 @@ public class SceneListenerHandshakeHandlerTests
     [Test]
     public void Handle_AuthoritativeSigner_ExceedsParcelBudget()
     {
-        var request = BuildSignedListenerHandshake(AUTHORITY.ToLowerInvariant(), "main", (10, 10, 13, 13));
+        var request = BuildSignedListenerHandshake(AUTHORITY.ToLowerInvariant(), EPHEMERAL, "main", (10, 10, 13, 13));
         handler.Handle(peers, peer, request);
 
         Assert.That(peers[peer].SceneListener?.ParcelCount, Is.EqualTo(16));
@@ -161,7 +161,7 @@ public class SceneListenerHandshakeHandlerTests
     [TestCase(AUTHORITY)]
     public void Handle_EmptyParcels_Rejects(string wallet)
     {
-        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, "main"));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, EPHEMERAL, "main"));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
@@ -217,7 +217,7 @@ public class SceneListenerHandshakeHandlerTests
         ipLimiter.TryAcquire(LISTENER_IP, ConnectionClass.PLAYER);
         ipLimiter.Bind(peer, LISTENER_IP, ConnectionClass.PLAYER);
 
-        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, "main", (10, 10, 10, 10)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, EPHEMERAL, "main", (10, 10, 10, 10)));
 
         Assert.Multiple(() =>
         {
@@ -252,12 +252,13 @@ public class SceneListenerHandshakeHandlerTests
     }
 
     private ClientMessage BuildListenerHandshake(string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects) =>
-        BuildSignedListenerHandshake(WALLET, realm, rects);
+        BuildSignedListenerHandshake(WALLET, EPHEMERAL, realm, rects);
 
-    private ClientMessage BuildSignedListenerHandshake(string wallet, string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
+    private ClientMessage BuildSignedListenerHandshake(string wallet, string delegateWallet, string realm,
+        params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
     {
         var ephemeralPayload =
-            $"Decentraland Login\nEphemeral address: {EPHEMERAL}\nExpiration: 2099-01-01T00:00:00Z";
+            $"Decentraland Login\nEphemeral address: {delegateWallet}\nExpiration: 2099-01-01T00:00:00Z";
 
         string connectPayload = SignedFetch.BuildSignedFetchPayload("connect", "/", TIMESTAMP, "{}");
 

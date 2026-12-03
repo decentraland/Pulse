@@ -406,10 +406,10 @@ hold a union of 26,726. Clamping the presize to the world's parcel count (which 
 cannot exceed) caps it at ~1.6 MB. The clamp is what keeps "unbounded" merely slow rather than
 fatal; it is not a stylistic tidy-up.
 
-The residual exposure is accepted: the whitelist is an explicit statement of trust, so the risk is
-a misconfigured trusted fleet, not a hostile one. The signal is the existing accept-path logs,
-which carry parcel and realm counts: `Scene listener accepted … (N parcels across M realms)` and
-the reassignment line on update. There is no separate counter for exempted announcements.
+Operators grant this capacity to a source IP or to an authenticated wallet. The wallet grant
+works from any IP, including for sessions using a valid delegation from that wallet. Protect its
+key and delegated session credentials as infrastructure credentials. The handshake acceptance and
+reassignment logs report the parcel and realm counts.
 
 ### DisconnectReason values
 

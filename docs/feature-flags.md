@@ -192,6 +192,9 @@ the remote document, adding an address here to ride out a connection-cap inciden
 address an unbounded scene-listener AoI, live, with no redeploy. See
 [docs/hardening.md](hardening.md#scene-listener-parcel-budget-exemptions).
 
+Pulse reads the authoritative wallet for the parcel-budget exemption from deployment configuration
+at startup, before loading remote overrides. Changing this wallet requires restarting Pulse.
+
 ## Why `Whitelist` is a string, not an array
 
 List-shaped knobs are **comma-separated strings**, not JSON arrays. This is a verified .NET

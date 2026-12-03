@@ -194,6 +194,7 @@ public class SceneListenerUpdateHandlerTests
 
         return new PeerState(PeerConnectionState.AUTHENTICATED)
         {
+            WalletId = "0xabc0000000000000000000000000000000000001",
             SceneListener = new SceneListenerState(parcels, Cover(x, z, x, z)),
         };
     }

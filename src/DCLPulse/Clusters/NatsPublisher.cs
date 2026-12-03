@@ -771,7 +771,7 @@ public sealed class NatsPublisher : BackgroundService, IClusterFeedPublisher
         if (data.Length is 0 or > 4096) return false;
         string[] parts = subject.Split('.');
         if (parts.Length != 3 || parts[0] != "peer" || parts[2] != "takeover_completed"
-            || !IsAddress(parts[1])) return false;
+            || !EthereumAddress.IsValid(parts[1])) return false;
         try
         {
             TakeoverCompleted completion = TakeoverCompleted.Parser.ParseFrom(data);
@@ -781,13 +781,6 @@ public sealed class NatsPublisher : BackgroundService, IClusterFeedPublisher
                 completion.TakeoverId, completion.RevokeBefore));
         }
         catch (InvalidProtocolBufferException) { return false; }
-    }
-    private static bool IsAddress(string value)
-    {
-        if (value.Length != 42 || !value.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) return false;
-        foreach (char character in value.AsSpan(2))
-            if (!char.IsAsciiHexDigit(character)) return false;
-        return true;
     }
 
     private async Task ReceiveTakeoverConfirmationsAsync(NatsConnection connection, CancellationTokenSource loops)

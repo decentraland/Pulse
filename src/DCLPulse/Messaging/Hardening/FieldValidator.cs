@@ -49,7 +49,7 @@ public sealed class FieldValidator(
     private readonly int maxRealmLength = options.Value.MaxRealmLength;
     private readonly uint maxEmoteDurationMs = options.Value.MaxEmoteDurationMs;
     private readonly int maxSceneListenerBudget = sceneListenerOptions.Value.MaxParcels;
-    private readonly string? authoritativeServerAddress = sceneListenerOptions.Value.AuthoritativeServerAddress?.Trim();
+    private readonly string? authoritativeServerAddress = sceneListenerOptions.Value.AuthoritativeServerAddress;
     private readonly RefusalLogThrottle aoiRejectionLog = new (AOI_REJECTION_LOG_INTERVAL_MS);
     private readonly RefusalLogThrottle whitelistedAoiRejectionLog = new (WHITELISTED_AOI_REJECTION_LOG_INTERVAL_MS);
 

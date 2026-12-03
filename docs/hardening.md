@@ -377,8 +377,9 @@ already-connected listener's next update.
 
 Set `AUTHORITATIVE_SERVER_ADDRESS` to the scene host's Ethereum address to exempt its authenticated
 wallet on both handshake and update, from any source IP. Pulse compares the verified auth-chain
-root case-insensitively. An empty setting disables the wallet exemption. The host still consumes
-its usual per-IP connection budget.
+root case-insensitively. If the setting is missing, blank, or malformed, Pulse logs a startup
+warning and serves with the wallet exemption disabled. The host still consumes its usual per-IP
+connection budget.
 
 Everything else still applies to a whitelisted peer: realm non-empty and within `MaxRealmLength`,
 each realm named once, at least one rect per realm, no inverted rect, every corner in bounds.

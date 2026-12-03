@@ -53,8 +53,8 @@ var featureFlagsSource = new PulseFlagsConfigurationSource(
     bootstrapLoggerFactory.CreateLogger("Pulse.FeatureFlags"));
 
 // The trusted wallet comes from deployment configuration, before any remote overrides.
-string? authoritativeServerAddress = builder.Configuration["AUTHORITATIVE_SERVER_ADDRESS"]
-    ?? builder.Configuration[$"{SceneListenerOptions.SECTION_NAME}:{nameof(SceneListenerOptions.AuthoritativeServerAddress)}"];
+string? authoritativeServerAddress = SceneListenerOptions.ReadAuthoritativeServerAddress(
+    builder.Configuration, bootstrapLoggerFactory.CreateLogger("Pulse.SceneListener"));
 
 // Appended last, so the chain is appsettings.json → appsettings.{Environment}.json →
 // dynamicconfig.json → environment variables → command line → remote pulse.json. Remote overrides

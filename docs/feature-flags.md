@@ -190,7 +190,10 @@ per-IP connection caps *and* from the `SceneListener:MaxParcels` announcement bu
 the server's one statement that a host is trusted infrastructure. Since it is reconfigurable from
 the remote document, adding an address here to ride out a connection-cap incident also hands that
 address an unbounded scene-listener AoI, live, with no redeploy. See
-[docs/hardening.md](hardening.md#whitelisted-source-ips-are-exempt-from-the-budget-entirely).
+[docs/hardening.md](hardening.md#scene-listener-parcel-budget-exemptions).
+
+Pulse reads the authoritative wallet for the parcel-budget exemption from deployment configuration
+at startup, before loading remote overrides. Changing this wallet requires restarting Pulse.
 
 ## Why `Whitelist` is a string, not an array
 

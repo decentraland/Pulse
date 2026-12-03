@@ -20,6 +20,7 @@ namespace DCLPulseTests;
 public class SceneListenerHandshakeHandlerTests
 {
     private const string WALLET = "0xabc0000000000000000000000000000000000001";
+    private const string AUTHORITY = "0xaBc00000000000000000000000000000000000aA";
     private const string EPHEMERAL = "0xdef0000000000000000000000000000000000002";
     private const string TIMESTAMP = "1700000000000";
     private const string LISTENER_IP = "203.0.113.9";
@@ -58,7 +59,7 @@ public class SceneListenerHandshakeHandlerTests
 
         var fieldValidator = new FieldValidator(
             Options.Create(new FieldValidatorOptions { MaxRealmLength = 16, MaxEmoteDurationMs = 60_000 }),
-            Options.Create(new SceneListenerOptions { MaxParcels = 16 }),
+            Options.Create(new SceneListenerOptions { MaxParcels = 16, AuthoritativeServerAddress = AUTHORITY }),
             parcelEncoder,
             new SceneListenerCellMapper(realmGrids, parcelOptions),
             ipLimiter,
@@ -138,19 +139,29 @@ public class SceneListenerHandshakeHandlerTests
     }
 
     [Test]
-    public void Handle_OverCapParcels_RejectsBeforeAuthenticated()
+    public void Handle_OverCapParcels_RejectsOrdinaryRootEvenWhenAuthorityIsDelegate()
     {
         // Fixture budget 16; one realm (4) plus a 4×4 rect (16 parcels) is 20.
-        handler.Handle(peers, peer, BuildListenerHandshake("main", (10, 10, 13, 13)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(WALLET, AUTHORITY, "main", (10, 10, 13, 13)));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
     }
 
     [Test]
-    public void Handle_EmptyParcels_Rejects()
+    public void Handle_AuthoritativeSigner_ExceedsParcelBudget()
     {
-        handler.Handle(peers, peer, BuildListenerHandshake("main"));
+        var request = BuildSignedListenerHandshake(AUTHORITY.ToLowerInvariant(), EPHEMERAL, "main", (10, 10, 13, 13));
+        handler.Handle(peers, peer, request);
+
+        Assert.That(peers[peer].SceneListener?.ParcelCount, Is.EqualTo(16));
+    }
+
+    [TestCase(WALLET)]
+    [TestCase(AUTHORITY)]
+    public void Handle_EmptyParcels_Rejects(string wallet)
+    {
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, EPHEMERAL, "main"));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
@@ -194,8 +205,9 @@ public class SceneListenerHandshakeHandlerTests
             "A parse failure responds with an error but leaves the peer awaiting a retry within the attempt budget.");
     }
 
-    [Test]
-    public void Handle_ListenerBudgetFull_RejectsBeforeAuthenticated()
+    [TestCase(WALLET)]
+    [TestCase(AUTHORITY)]
+    public void Handle_ListenerBudgetFull_RejectsBeforeAuthenticated(string wallet)
     {
         // The fixture's limiter caps one listener per IP. Fill that budget from the same IP, then
         // hand the peer a valid announcement: the gate must run before the peer is published, so
@@ -205,13 +217,13 @@ public class SceneListenerHandshakeHandlerTests
         ipLimiter.TryAcquire(LISTENER_IP, ConnectionClass.PLAYER);
         ipLimiter.Bind(peer, LISTENER_IP, ConnectionClass.PLAYER);
 
-        handler.Handle(peers, peer, BuildListenerHandshake("main", (10, 10, 10, 10)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, EPHEMERAL, "main", (10, 10, 10, 10)));
 
         Assert.Multiple(() =>
         {
             Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
             Assert.That(peers[peer].SceneListener, Is.Null, "No listener descriptor may survive a refusal.");
-            Assert.That(identityBoard.TryGetPeerIndexByWallet(WALLET, out _), Is.False,
+            Assert.That(identityBoard.TryGetPeerIndexByWallet(wallet, out _), Is.False,
                 "A refused listener must not be registered as an identity.");
         });
 
@@ -239,17 +251,21 @@ public class SceneListenerHandshakeHandlerTests
         return new IpLimiter(monitor, Substitute.For<ILogger<IpLimiter>>());
     }
 
-    private ClientMessage BuildListenerHandshake(string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
+    private ClientMessage BuildListenerHandshake(string realm, params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects) =>
+        BuildSignedListenerHandshake(WALLET, EPHEMERAL, realm, rects);
+
+    private ClientMessage BuildSignedListenerHandshake(string wallet, string delegateWallet, string realm,
+        params (int MinX, int MinZ, int MaxX, int MaxZ)[] rects)
     {
         var ephemeralPayload =
-            $"Decentraland Login\nEphemeral address: {EPHEMERAL}\nExpiration: 2099-01-01T00:00:00Z";
+            $"Decentraland Login\nEphemeral address: {delegateWallet}\nExpiration: 2099-01-01T00:00:00Z";
 
         string connectPayload = SignedFetch.BuildSignedFetchPayload("connect", "/", TIMESTAMP, "{}");
 
         var headers = new Dictionary<string, string>
         {
             ["x-identity-auth-chain-0"] = JsonSerializer.Serialize(
-                new AuthLink(Type: "SIGNER", Payload: WALLET, Signature: string.Empty)),
+                new AuthLink(Type: "SIGNER", Payload: wallet, Signature: string.Empty)),
             ["x-identity-auth-chain-1"] = JsonSerializer.Serialize(
                 new AuthLink(Type: "ECDSA_EPHEMERAL", Payload: ephemeralPayload, Signature: "0xdeadbeef")),
             ["x-identity-auth-chain-2"] = JsonSerializer.Serialize(

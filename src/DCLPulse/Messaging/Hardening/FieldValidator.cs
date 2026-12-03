@@ -49,6 +49,7 @@ public sealed class FieldValidator(
     private readonly int maxRealmLength = options.Value.MaxRealmLength;
     private readonly uint maxEmoteDurationMs = options.Value.MaxEmoteDurationMs;
     private readonly int maxSceneListenerBudget = sceneListenerOptions.Value.MaxParcels;
+    private readonly string? authoritativeServerAddress = sceneListenerOptions.Value.AuthoritativeServerAddress;
     private readonly RefusalLogThrottle aoiRejectionLog = new (AOI_REJECTION_LOG_INTERVAL_MS);
     private readonly RefusalLogThrottle whitelistedAoiRejectionLog = new (WHITELISTED_AOI_REJECTION_LOG_INTERVAL_MS);
 
@@ -144,8 +145,8 @@ public sealed class FieldValidator(
     ///     <paramref name="listener" /> is the descriptor to stamp onto the peer.
     /// </summary>
     public bool ValidateSceneListenerHandshake(PeerIndex from, PeerState state, SceneListenerHandshakeRequest request,
-        [NotNullWhen(true)] out SceneListenerState? listener) =>
-        ValidateSceneListenerAoi(from, state, request.Aoi, DisconnectReason.INVALID_HANDSHAKE_FIELD, out listener);
+        [NotNullWhen(true)] out SceneListenerState? listener, string? authenticatedWallet = null) =>
+        ValidateSceneListenerAoi(from, state, authenticatedWallet, request.Aoi, DisconnectReason.INVALID_HANDSHAKE_FIELD, out listener);
 
     /// <summary>
     ///     Validates a <see cref="SceneListenerUpdate" />: the same rules and budget as the
@@ -153,7 +154,7 @@ public sealed class FieldValidator(
     /// </summary>
     public bool ValidateSceneListenerUpdate(PeerIndex from, PeerState state, SceneListenerUpdate update,
         [NotNullWhen(true)] out SceneListenerState? listener) =>
-        ValidateSceneListenerAoi(from, state, update.Aoi, DisconnectReason.INVALID_SCENE_LISTENER_FIELD, out listener);
+        ValidateSceneListenerAoi(from, state, state.WalletId, update.Aoi, DisconnectReason.INVALID_SCENE_LISTENER_FIELD, out listener);
 
     /// <summary>
     ///     Shared gate for both scene-listener announcements: checks every realm, bounds-checks
@@ -165,7 +166,7 @@ public sealed class FieldValidator(
     ///     the message-specific disconnect reason, so a rejection still names the message that
     ///     carried the bad AoI.
     /// </summary>
-    private bool ValidateSceneListenerAoi(PeerIndex from, PeerState state, IReadOnlyList<SceneListenerAoi> aoi,
+    private bool ValidateSceneListenerAoi(PeerIndex from, PeerState state, string? authenticatedWallet, IReadOnlyList<SceneListenerAoi> aoi,
         DisconnectReason reason, [NotNullWhen(true)] out SceneListenerState? listener)
     {
         listener = null;
@@ -175,7 +176,9 @@ public sealed class FieldValidator(
         // is not applied to it at all. Resolved once, before the loop: the exemption must not be
         // able to change between two rects of the same announcement.
         bool whitelisted = ipLimiter.IsWhitelisted(from);
-        bool enforceBudget = !whitelisted;
+        bool authoritative = !string.IsNullOrEmpty(authoritativeServerAddress)
+                             && authoritativeServerAddress.Equals(authenticatedWallet, StringComparison.OrdinalIgnoreCase);
+        bool enforceBudget = !whitelisted && !authoritative;
 
         if (aoi.Count == 0)
             return RejectAoi(from, state, aoi, reason, AoiRejection.NO_REALMS, 0, whitelisted);

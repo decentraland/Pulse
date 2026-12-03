@@ -35,12 +35,12 @@ public class FieldValidatorTests
     ///     one realm of up to 12 parcels, or three realms of one parcel each.
     /// </summary>
     private FieldValidator Create(int maxRealmLength = 128, uint maxDurationMs = 60_000, int maxParcels = 16,
-        IpLimiter? ipLimiter = null) =>
+        IpLimiter? ipLimiter = null, string? authoritativeServerAddress = null) =>
         new (Options.Create(new FieldValidatorOptions
         {
             MaxRealmLength = maxRealmLength,
             MaxEmoteDurationMs = maxDurationMs,
-        }), Options.Create(new SceneListenerOptions { MaxParcels = maxParcels }), parcelEncoder,
+        }), Options.Create(new SceneListenerOptions { MaxParcels = maxParcels, AuthoritativeServerAddress = authoritativeServerAddress }), parcelEncoder,
             SceneListenerTestFactory.CellMapper(), ipLimiter ?? SceneListenerTestFactory.Limiter(), transport, logger);
 
     private static PeerState NewState() => new (PeerConnectionState.AUTHENTICATED);
@@ -497,6 +497,18 @@ public class FieldValidatorTests
     }
 
     // ── SceneListener budget exemption for whitelisted IPs ───────────
+
+    [TestCase(null)]
+    [TestCase("")]
+    public void SceneListener_DisabledWalletExemption_EnforcesBudget(string? configuredAddress)
+    {
+        FieldValidator validator = Create(authoritativeServerAddress: configuredAddress);
+        bool accepted = validator.ValidateSceneListenerHandshake(PEER, NewState(),
+            ListenerRequest("main", (0, 0, 3, 3)), out _, authenticatedWallet: "0xabc0000000000000000000000000000000000001");
+
+        Assert.That(accepted, Is.False);
+        transport.Received(1).Disconnect(PEER, DisconnectReason.INVALID_HANDSHAKE_FIELD);
+    }
 
     private const string TRUSTED_IP = "203.0.113.7";
 

@@ -18,6 +18,7 @@ namespace DCLPulseTests;
 [TestFixture]
 public class SceneListenerUpdateHandlerTests
 {
+    private const string AUTHORITY = "0xaBc00000000000000000000000000000000000aA";
     private const string REALM = "main";
 
     private ITransport transport;
@@ -47,7 +48,7 @@ public class SceneListenerUpdateHandlerTests
                 Substitute.For<ITransport>()),
             new FieldValidator(
                 Options.Create(new FieldValidatorOptions()),
-                Options.Create(new SceneListenerOptions { MaxParcels = 16 }),
+                Options.Create(new SceneListenerOptions { MaxParcels = 16, AuthoritativeServerAddress = AUTHORITY }),
                 parcelEncoder,
                 cellMapper,
                 SceneListenerTestFactory.Limiter(),
@@ -72,6 +73,15 @@ public class SceneListenerUpdateHandlerTests
                 "The cover must be recomputed for the new rects, not carried over.");
             transport.DidNotReceive().Disconnect(Arg.Any<PeerIndex>(), Arg.Any<DisconnectReason>());
         });
+    }
+
+    [Test]
+    public void AuthoritativeListener_CanReplaceAoiOverBudget()
+    {
+        peers[peer].WalletId = AUTHORITY.ToLowerInvariant();
+        handler.Handle(peers, peer, Update(Rect(5, 5, 8, 8)));
+
+        Assert.That(peers[peer].SceneListener!.ParcelCount, Is.EqualTo(16));
     }
 
     [Test]
@@ -184,6 +194,7 @@ public class SceneListenerUpdateHandlerTests
 
         return new PeerState(PeerConnectionState.AUTHENTICATED)
         {
+            WalletId = "0xabc0000000000000000000000000000000000001",
             SceneListener = new SceneListenerState(parcels, Cover(x, z, x, z)),
         };
     }

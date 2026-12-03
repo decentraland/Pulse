@@ -13,5 +13,10 @@ public sealed class SceneListenerOptions
     /// </summary>
     public int MaxParcels { get; set; } = 4096;
 
+    /// <summary>
+    ///     Auth-chain root wallet exempt from <see cref="MaxParcels"/> on handshakes and updates.
+    ///     <c>AUTHORITATIVE_SERVER_ADDRESS</c> overrides this setting. Comparison is
+    ///     case-insensitive, and an empty value disables the wallet exemption.
+    /// </summary>
     public string? AuthoritativeServerAddress { get; set; }
 }

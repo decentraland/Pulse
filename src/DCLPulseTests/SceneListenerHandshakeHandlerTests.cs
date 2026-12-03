@@ -157,10 +157,11 @@ public class SceneListenerHandshakeHandlerTests
         Assert.That(peers[peer].SceneListener?.ParcelCount, Is.EqualTo(16));
     }
 
-    [Test]
-    public void Handle_EmptyParcels_Rejects()
+    [TestCase(WALLET)]
+    [TestCase(AUTHORITY)]
+    public void Handle_EmptyParcels_Rejects(string wallet)
     {
-        handler.Handle(peers, peer, BuildSignedListenerHandshake(AUTHORITY, "main"));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, "main"));
 
         Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
         transport.Received(1).Disconnect(peer, DisconnectReason.INVALID_HANDSHAKE_FIELD);
@@ -204,8 +205,9 @@ public class SceneListenerHandshakeHandlerTests
             "A parse failure responds with an error but leaves the peer awaiting a retry within the attempt budget.");
     }
 
-    [Test]
-    public void Handle_ListenerBudgetFull_RejectsBeforeAuthenticated()
+    [TestCase(WALLET)]
+    [TestCase(AUTHORITY)]
+    public void Handle_ListenerBudgetFull_RejectsBeforeAuthenticated(string wallet)
     {
         // The fixture's limiter caps one listener per IP. Fill that budget from the same IP, then
         // hand the peer a valid announcement: the gate must run before the peer is published, so
@@ -215,13 +217,13 @@ public class SceneListenerHandshakeHandlerTests
         ipLimiter.TryAcquire(LISTENER_IP, ConnectionClass.PLAYER);
         ipLimiter.Bind(peer, LISTENER_IP, ConnectionClass.PLAYER);
 
-        handler.Handle(peers, peer, BuildSignedListenerHandshake(AUTHORITY, "main", (10, 10, 13, 13)));
+        handler.Handle(peers, peer, BuildSignedListenerHandshake(wallet, "main", (10, 10, 10, 10)));
 
         Assert.Multiple(() =>
         {
             Assert.That(peers[peer].ConnectionState, Is.EqualTo(PeerConnectionState.PENDING_DISCONNECT));
             Assert.That(peers[peer].SceneListener, Is.Null, "No listener descriptor may survive a refusal.");
-            Assert.That(identityBoard.TryGetPeerIndexByWallet(AUTHORITY, out _), Is.False,
+            Assert.That(identityBoard.TryGetPeerIndexByWallet(wallet, out _), Is.False,
                 "A refused listener must not be registered as an identity.");
         });
 
